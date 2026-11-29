@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -422,6 +423,7 @@ private fun NativeEditorScreen(
     }
 
     val cursor = fieldValue.selection.start.coerceIn(0, fieldValue.text.length)
+    val completions = remember(fileName, fieldValue) { editorCompletionSuggestions(fileName, fieldValue) }
     val cursorMetrics = calculateEditorCursorMetrics(fieldValue.text, cursor)
     val lineCount = cursorMetrics.lineCount
     val cursorLine = cursorMetrics.cursorLine
@@ -556,42 +558,73 @@ private fun NativeEditorScreen(
                         )
                     }
                     Spacer(Modifier.width(8.dp))
-                    BasicTextField(
-                        value = fieldValue,
-                        onValueChange = { proposed ->
-                            val previousText = fieldValue.text
-                            val assisted = assistEditorInput(fieldValue, proposed, fileName)
-                            fieldValue = assisted
-                            if (assisted.text != previousText) onTextChange(assisted.text)
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(palette.editorSurface)
-                            .horizontalScroll(horizontalScrollState)
-                            .verticalScroll(verticalScrollState)
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                        textStyle = TextStyle(
-                            color = palette.mainText,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 13.sp,
-                            lineHeight = 21.sp
-                        ),
-                        visualTransformation = syntaxHighlighter,
-                        cursorBrush = SolidColor(palette.primaryAccent),
-                        decorationBox = { inner ->
-                            if (fieldValue.text.isEmpty()) {
-                                Text(
-                                    "کد خود را اینجا بنویسید…",
-                                    color = palette.placeholder,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 13.sp
-                                )
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        if (completions.isNotEmpty()) {
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(bottom = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                completions.forEach { suggestion ->
+                                    Surface(
+                                        modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                val completed = applyEditorCompletion(fieldValue, suggestion)
+                                                fieldValue = completed
+                                                onTextChange(completed.text)
+                                            },
+                                        color = palette.gutterSurface,
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text(
+                                            suggestion,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            color = palette.primaryAccent,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                }
                             }
-                            inner()
                         }
-                    )
+                        BasicTextField(
+                            value = fieldValue,
+                            onValueChange = { proposed ->
+                                val previousText = fieldValue.text
+                                val assisted = assistEditorInput(fieldValue, proposed, fileName)
+                                fieldValue = assisted
+                                if (assisted.text != previousText) onTextChange(assisted.text)
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(palette.editorSurface)
+                                .horizontalScroll(horizontalScrollState)
+                                .verticalScroll(verticalScrollState)
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            textStyle = TextStyle(
+                                color = palette.mainText,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 13.sp,
+                                lineHeight = 21.sp
+                            ),
+                            visualTransformation = syntaxHighlighter,
+                            cursorBrush = SolidColor(palette.primaryAccent),
+                            decorationBox = { inner ->
+                                if (fieldValue.text.isEmpty()) {
+                                    Text(
+                                        "کد خود را اینجا بنویسید…",
+                                        color = palette.placeholder,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                                inner()
+                            }
+                        )
+                    }
                 }
             }
 

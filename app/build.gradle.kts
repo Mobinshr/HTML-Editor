@@ -12,8 +12,8 @@ android {
         applicationId = "com.mobin.html.editor"
         minSdk = 23
         targetSdk = 35
-        versionCode = 24
-        versionName = "1.9.5"
+        versionCode = 25
+        versionName = "1.9.6"
     }
 
     signingConfigs {

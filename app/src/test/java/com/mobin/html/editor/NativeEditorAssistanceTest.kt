@@ -100,4 +100,32 @@ class NativeEditorAssistanceTest {
         assertEquals("application/json", mimeTypeForFileName("data.json"))
         assertEquals("text/plain", mimeTypeForFileName("notes.txt"))
     }
+
+    @Test
+    fun htmlCompletionSuggestsMatchingTags() {
+        val value = TextFieldValue("di", selection = TextRange(2))
+        assertEquals(listOf("div"), editorCompletionSuggestions("index.html", value).take(1))
+    }
+
+    @Test
+    fun javascriptCompletionCanBeInsertedAtTheCaret() {
+        val value = TextFieldValue("con", selection = TextRange(3))
+        val suggestions = editorCompletionSuggestions("app.js", value)
+        assertEquals("const", suggestions.first())
+        val completed = applyEditorCompletion(value, suggestions.first())
+        assertEquals("const", completed.text)
+        assertEquals(5, completed.selection.start)
+    }
+
+    @Test
+    fun completionIsHiddenForShortPrefixesOrSelections() {
+        assertEquals(
+            emptyList<String>(),
+            editorCompletionSuggestions("index.html", TextFieldValue("<", selection = TextRange(1)))
+        )
+        assertEquals(
+            emptyList<String>(),
+            editorCompletionSuggestions("index.html", TextFieldValue("di", selection = TextRange(0, 2)))
+        )
+    }
 }

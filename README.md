@@ -1,6 +1,6 @@
 # HTML Editor
 
-**Latest app version:** 1.9.1 (versionCode 20)
+**Latest app version:** 1.9.6 (versionCode 25)
 
 <p align="center">
   <img src="assets/images/icon.webp" alt="HTML Editor app icon" width="180" />
@@ -31,6 +31,7 @@ A lightweight Android code editor for local web and text files. The launcher exp
 - Syntax colouring based on the current file extension.
 - Automatic closing pairs for brackets, braces, parentheses, quotes, and backticks.
 - Smart indentation after Enter, including a blank inner line before a matching closing bracket.
+- Local, language-aware completion suggestions for common HTML tags, CSS properties, JavaScript keywords and built-ins.
 - Open and save documents through Android's system file picker, using a MIME type that matches the filename.
 - Warn before opening another file or leaving with unsaved changes.
 - Save a stable text snapshot and keep the document marked dirty if typing continues during a save.
@@ -64,10 +65,10 @@ GitHub Actions builds the debug APK when relevant app, editor, Gradle, or workfl
 
 ## Project status
 
-The native editor now includes syntax colouring, bracket/quote pairing, smart indentation, and synchronized line-number scrolling. Native autocomplete, native multi-tab editing, and full native project-folder management remain future milestones. Unit tests cover editor pairing and save MIME mapping; real-device interaction tests are still required. The Compose editor is the only code-editing interface.
+The native editor now includes syntax colouring, bracket/quote pairing, smart indentation, and synchronized line-number scrolling. The editor now includes basic local autocomplete suggestions. Native multi-tab editing and full native project-folder management remain future milestones. Unit tests cover editor pairing and save MIME mapping; real-device interaction tests are still required. The Compose editor is the only code-editing interface.
 
 
-## Performance and release notes (1.9.1)
+## Performance and release notes (1.9.6)
 
 - Opening text documents is bounded to 512,000 characters to prevent unbounded memory growth on large files.
 - Files exceeding the limit are rejected with an in-app explanation; the current editor buffer is not replaced on a failed open.

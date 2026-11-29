@@ -118,3 +118,62 @@ internal fun mimeTypeForFileName(fileName: String): String {
         else -> "text/plain"
     }
 }
+
+
+/**
+ * Returns small, local completion suggestions for the current language.
+ * Suggestions are deliberately bounded and require at least two typed characters.
+ */
+internal fun editorCompletionSuggestions(
+    fileName: String,
+    value: TextFieldValue,
+    limit: Int = 6
+): List<String> {
+    if (!value.selection.collapsed || limit <= 0) return emptyList()
+    val cursor = value.selection.start.coerceIn(0, value.text.length)
+    val prefix = value.text.substring(0, cursor)
+        .takeLastWhile { it.isLetterOrDigit() || it == '_' || it == '-' }
+    if (prefix.length < 2) return emptyList()
+
+    val candidates = when (fileName.substringAfterLast('.', "").lowercase()) {
+        "html", "htm", "xml", "svg" -> listOf(
+            "article", "aside", "audio", "body", "button", "canvas", "div", "footer",
+            "form", "header", "h1", "h2", "head", "html", "iframe", "img", "input",
+            "label", "li", "link", "main", "meta", "nav", "ol", "option", "p",
+            "script", "section", "select", "small", "source", "span", "style",
+            "table", "tbody", "td", "textarea", "th", "thead", "title", "tr", "ul", "video"
+        )
+        "css" -> listOf(
+            "align-items", "background", "background-color", "border", "border-radius",
+            "box-shadow", "color", "display", "flex", "flex-direction", "font-family",
+            "font-size", "font-weight", "gap", "grid", "height", "justify-content",
+            "margin", "max-width", "min-height", "padding", "position", "text-align",
+            "transform", "transition", "width", "z-index"
+        )
+        "js", "mjs", "cjs" -> listOf(
+            "async", "await", "break", "catch", "class", "const", "console", "console.log",
+            "document", "else", "export", "fetch", "finally", "for", "function", "if",
+            "import", "let", "new", "Promise", "return", "setTimeout", "throw", "try",
+            "var", "while", "window"
+        )
+        "json", "map" -> listOf("false", "null", "true")
+        else -> emptyList()
+    }
+
+    return candidates.asSequence()
+        .filter { it.startsWith(prefix, ignoreCase = true) && !it.equals(prefix, ignoreCase = true) }
+        .distinct()
+        .take(limit)
+        .toList()
+}
+
+internal fun applyEditorCompletion(value: TextFieldValue, suggestion: String): TextFieldValue {
+    if (!value.selection.collapsed || suggestion.isBlank()) return value
+    val cursor = value.selection.start.coerceIn(0, value.text.length)
+    val prefix = value.text.substring(0, cursor)
+        .takeLastWhile { it.isLetterOrDigit() || it == '_' || it == '-' }
+    if (prefix.isEmpty()) return value
+    val start = cursor - prefix.length
+    val completed = value.text.replaceRange(start, cursor, suggestion)
+    return TextFieldValue(completed, selection = TextRange(start + suggestion.length))
+}
