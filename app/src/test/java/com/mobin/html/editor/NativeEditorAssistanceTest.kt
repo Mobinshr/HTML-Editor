@@ -1,8 +1,11 @@
 package com.mobin.html.editor
 
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeEditorAssistanceTest {
@@ -128,4 +131,46 @@ class NativeEditorAssistanceTest {
             editorCompletionSuggestions("index.html", TextFieldValue("di", selection = TextRange(0, 2)))
         )
     }
+    @Test
+    fun languageDetectionHandlesSupportedExtensionsCaseInsensitively() {
+        assertEquals("HTML", languageName("index.HTML"))
+        assertEquals("CSS", languageName("styles.css"))
+        assertEquals("JavaScript", languageName("app.mjs"))
+        assertEquals("JSON", languageName("data.json"))
+        assertEquals("XML", languageName("icon.svg"))
+        assertEquals("Markdown", languageName("README.md"))
+        assertEquals("Text", languageName("notes.unknown"))
+    }
+
+    @Test
+    fun highlighterAddsStylesToHtmlTokens() {
+        val result = NativeCodeHighlighter("index.html")
+            .filter(AnnotatedString("<main class=\"page\">Hello</main>"))
+
+        assertTrue("HTML tags and attributes should be highlighted", result.text.spanStyles.isNotEmpty())
+    }
+
+    @Test
+    fun unsupportedFilesAndVeryLargeDocumentsStayPlainText() {
+        val plain = NativeCodeHighlighter("notes.txt")
+            .filter(AnnotatedString("just text"))
+        assertTrue(plain.text.spanStyles.isEmpty())
+
+        val largeSource = "x".repeat(120_001)
+        val large = NativeCodeHighlighter("app.js")
+            .filter(AnnotatedString(largeSource))
+        assertEquals(largeSource, large.text.text)
+        assertTrue(large.text.spanStyles.isEmpty())
+    }
+
+    @Test
+    fun repeatedHighlightRequestReusesCachedTransformation() {
+        val highlighter = NativeCodeHighlighter("app.js")
+        val source = AnnotatedString("const total = 42;")
+        val first = highlighter.filter(source)
+        val second = highlighter.filter(source)
+
+        assertSame(first, second)
+    }
+
 }
