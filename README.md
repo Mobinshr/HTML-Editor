@@ -1,6 +1,6 @@
 # HTML Editor
 
-**Latest app version:** 1.9.6 (versionCode 25)
+**Latest app version:** 1.9.7 (versionCode 26)
 
 <p align="center">
   <img src="assets/images/icon.webp" alt="HTML Editor app icon" width="180" />
@@ -47,6 +47,12 @@ A lightweight Android code editor for local web and text files. The launcher exp
 ## Supported native highlighting
 
 HTML, CSS, JavaScript, JSON, XML, SVG, and Markdown. Other extensions are displayed as plain text.
+
+## Automated quality checks
+
+GitHub Actions runs JVM unit tests before building the signed release APK. Coverage includes editor pairing and completion behavior, caret metrics, save MIME mapping, language detection, syntax-highlighting output, plain-text fallback for unsupported and very large files, and reuse of the cached transformation.
+
+Device-level checks are still needed for actual typing latency, keyboard behavior, file-provider compatibility, and HTML preview rendering.
 
 ## Build
 
