@@ -1,6 +1,8 @@
 # HTML Editor
 
-**Latest app version:** 1.9.7 (versionCode 26)
+**Latest app version:** 1.9.7 (versionCode 26)  
+**Release tag:** `v1.9.7`  
+**Release APK:** `html-editor-v1.9.7.apk`
 
 <p align="center">
   <img src="assets/images/icon.webp" alt="HTML Editor app icon" width="180" />
@@ -64,10 +66,12 @@ Use JDK 17 and Android SDK 35. GitHub Actions runs native editor unit tests and 
 
 ## Automatic builds and releases
 
-GitHub Actions builds the debug APK when relevant app, editor, Gradle, or workflow files change on `main`. Successful builds are published to the repository's `latest` GitHub Release.
+GitHub Actions builds and verifies the signed release APK when relevant app, editor, Gradle, or workflow files change on `main`. Successful builds are published with a versioned tag (`vX.Y.Z`); the newest stable release remains the GitHub latest release.
 
 - [Build history](https://github.com/Mobinshr/HTML-Editor/actions)
-- [Latest APK release](https://github.com/Mobinshr/HTML-Editor/releases/tag/latest)
+- [Latest APK release](https://github.com/Mobinshr/HTML-Editor/releases/latest)
+
+Download the versioned file shown above. The additional `app-release.apk` asset is retained for compatibility with existing installations and the in-app updater.
 
 ## Project status
 
