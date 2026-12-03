@@ -2,7 +2,7 @@
 
 **Latest app version:** 1.9.7 (versionCode 26)  
 **Release tag:** `v1.9.7`  
-**Release APK:** `html-editor-v1.9.7.apk`
+**Release APK:** `app-release.apk`
 
 <p align="center">
   <img src="assets/images/icon.webp" alt="HTML Editor app icon" width="180" />
@@ -71,7 +71,7 @@ GitHub Actions builds and verifies the signed release APK when relevant app, edi
 - [Build history](https://github.com/Mobinshr/HTML-Editor/actions)
 - [Latest APK release](https://github.com/Mobinshr/HTML-Editor/releases/latest)
 
-Download the versioned file shown above. The additional `app-release.apk` asset is retained for compatibility with existing installations and the in-app updater.
+Download `app-release.apk` from the latest release. Each release contains exactly one installable APK; the release tag identifies the app version and the fixed filename preserves compatibility with the in-app updater.
 
 ## Project status
 
