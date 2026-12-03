@@ -16,9 +16,6 @@ on:
       - '.github/workflows/qa.yml'
   workflow_dispatch:
 
-env:
-  SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
-
 permissions:
   contents: write
 
@@ -73,15 +70,15 @@ jobs:
 
           def read_value(name):
               headers = re.compile(
-                  r"(?m)^[ \t]*(ANDROID_KEYSTORE_BASE64|ANDROID_KEYSTORE_PASSWORD|ANDROID_KEY_ALIAS|ANDROID_KEY_PASSWORD)[ \t]*$"
+                  r"(?m)^[ \\t]*(ANDROID_KEYSTORE_BASE64|ANDROID_KEYSTORE_PASSWORD|ANDROID_KEY_ALIAS|ANDROID_KEY_PASSWORD)[ \\t]*$"
               )
-              current = re.search(rf"(?m)^[ \t]*{re.escape(name)}[ \t]*$", bundle)
+              current = re.search(rf"(?m)^[ \\t]*{re.escape(name)}[ \\t]*$", bundle)
               if not current:
                   raise SystemExit(f"Bundle is missing {name}")
               start = current.end()
-              if bundle[start:start + 2] == "\r\n":
+              if bundle[start:start + 2] == "\\r\\n":
                   start += 2
-              elif bundle[start:start + 1] == "\n":
+              elif bundle[start:start + 1] == "\\n":
                   start += 1
               following = headers.search(bundle, start)
               end = following.start() if following else len(bundle)
@@ -90,7 +87,7 @@ jobs:
                   raise SystemExit(f"Bundle has an empty {name}")
               return value
 
-          encoded = re.sub(r"\s+", "", read_value("ANDROID_KEYSTORE_BASE64"))
+          encoded = re.sub(r"\\s+", "", read_value("ANDROID_KEYSTORE_BASE64"))
           keystore = base64.b64decode(encoded, validate=True)
           if not keystore:
               raise SystemExit("Decoded keystore is empty")
@@ -112,9 +109,9 @@ jobs:
           )
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
               for key, value in values.items():
-                  if "\n" in value or "\r" in value:
+                  if "\\n" in value or "\\r" in value:
                       raise SystemExit(f"Invalid multiline value for {key}")
-                  env_file.write(f"{key}={value}\n")
+                  env_file.write(f"{key}={value}\\n")
           print("Mobin Apps signing bundle parsed and keystore restored.")
           PY
 
@@ -166,13 +163,13 @@ jobs:
         run: |
           set -euo pipefail
 
-          VERSION_NAME=$(sed -n 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' app/build.gradle.kts)
-          VERSION_CODE=$(sed -n 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' app/build.gradle.kts)
+          VERSION_NAME=$(sed -n 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"\\([^"]*\\)".*/\\1/p' app/build.gradle.kts)
+          VERSION_CODE=$(sed -n 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*\\([0-9][0-9]*\\).*/\\1/p' app/build.gradle.kts)
           test -n "$VERSION_NAME"
           test -n "$VERSION_CODE"
           TAG="v$VERSION_NAME"
 
-          NOTES=$(printf 'HTML Editor Android release.\n\nAutomatically removes the downloaded APK after a successful app replacement.\nApp version: %s\nVersion code: %s\nPackage: com.mobin.html.editor\nMinimum Android: 6.0 (API 23)\nRelease tag: %s\nAPK file: app-release.apk\nCommit: %s' "$VERSION_NAME" "$VERSION_CODE" "$TAG" "$GITHUB_SHA")
+          NOTES=$(printf 'HTML Editor Android release.\\n\\nAutomatically removes the downloaded APK after a successful app replacement.\\nApp version: %s\\nVersion code: %s\\nPackage: com.mobin.html.editor\\nMinimum Android: 6.0 (API 23)\\nRelease tag: %s\\nAPK file: app-release.apk\\nCommit: %s' "$VERSION_NAME" "$VERSION_CODE" "$TAG" "$GITHUB_SHA")
 
           if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
             while IFS= read -r asset; do
@@ -184,10 +181,10 @@ jobs:
             gh release upload "$TAG" release-assets/app-release.apk --repo "$REPOSITORY" --clobber
             gh release edit "$TAG" --repo "$REPOSITORY" --title "HTML Editor $TAG" --notes "$NOTES" --latest
           else
-            gh release create "$TAG" release-assets/app-release.apk \
-              --repo "$REPOSITORY" \
-              --title "HTML Editor $TAG" \
-              --notes "$NOTES" \
+            gh release create "$TAG" release-assets/app-release.apk \\
+              --repo "$REPOSITORY" \\
+              --title "HTML Editor $TAG" \\
+              --notes "$NOTES" \\
               --latest
           fi
 
