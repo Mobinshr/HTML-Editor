@@ -121,11 +121,29 @@ jobs:
       - name: Build optimized release APK
         run: gradle :app:assembleRelease
 
+      - name: Apply permanent Mobin Apps V1/V2/V3 signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
+            --ks "$ANDROID_KEYSTORE_PATH" \
+            --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --key-pass env:ANDROID_KEY_PASSWORD \
+            --min-sdk-version 23 \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$RUNNER_TEMP/html-editor-api26-signed.apk" \
+            "$APK"
+          mv "$RUNNER_TEMP/html-editor-api26-signed.apk" "$APK"
+
       - name: Verify APK signing certificate
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
-          VERIFY_OUTPUT="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs --min-sdk-version 26 "$APK" 2>&1)"
+          VERIFY_OUTPUT="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs --min-sdk-version 23 "$APK" 2>&1)"
           echo "$VERIFY_OUTPUT"
           grep -F "Verified using v1 scheme (JAR signing): true" <<< "$VERIFY_OUTPUT"
           grep -F "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY_OUTPUT"
@@ -134,7 +152,8 @@ jobs:
           APK_SHA1="$(awk '/certificate SHA-1 digest:/ { gsub(":", "", $NF); print toupper($NF); exit }' <<< "$VERIFY_OUTPUT")"
           test -n "$KEY_SHA1"
           test "$APK_SHA1" = "$KEY_SHA1"
-          echo "HTML Editor APK uses the permanent Mobin Apps certificate."
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "sdkVersion:'26'"
+          echo "HTML Editor APK uses the permanent Mobin Apps certificate and Android 8 minimum."
       - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
