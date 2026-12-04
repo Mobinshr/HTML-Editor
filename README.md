@@ -16,7 +16,7 @@ A lightweight Android code editor for local web and text files. The launcher exp
 - Application ID: `com.mobin.html.editor`
 - Platform: Android
 - UI languages: Persian and English
-- Minimum Android: 6.0 (API 23)
+- Minimum Android: 8.0 (API 26)
 
 ## Architecture
 

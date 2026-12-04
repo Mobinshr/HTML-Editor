@@ -125,7 +125,7 @@ jobs:
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
-          VERIFY_OUTPUT="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs --min-sdk-version 23 "$APK" 2>&1)"
+          VERIFY_OUTPUT="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs --min-sdk-version 26 "$APK" 2>&1)"
           echo "$VERIFY_OUTPUT"
           grep -F "Verified using v1 scheme (JAR signing): true" <<< "$VERIFY_OUTPUT"
           grep -F "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY_OUTPUT"
@@ -169,7 +169,7 @@ jobs:
           test -n "$VERSION_CODE"
           TAG="v$VERSION_NAME"
 
-          NOTES=$(printf 'HTML Editor Android release.\n\nAutomatically removes the downloaded APK after a successful app replacement.\nApp version: %s\nVersion code: %s\nPackage: com.mobin.html.editor\nMinimum Android: 6.0 (API 23)\nRelease tag: %s\nAPK file: app-release.apk\nCommit: %s' "$VERSION_NAME" "$VERSION_CODE" "$TAG" "$GITHUB_SHA")
+          NOTES=$(printf 'HTML Editor Android release.\n\nAutomatically removes the downloaded APK after a successful app replacement.\nApp version: %s\nVersion code: %s\nPackage: com.mobin.html.editor\nMinimum Android: 8.0 (API 26)\nRelease tag: %s\nAPK file: app-release.apk\nCommit: %s' "$VERSION_NAME" "$VERSION_CODE" "$TAG" "$GITHUB_SHA")
 
           if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
             while IFS= read -r asset; do
