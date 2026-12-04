@@ -10,7 +10,7 @@ android {
 
     defaultConfig {
         applicationId = "com.mobin.html.editor"
-        minSdk = 23
+        minSdk = 26
         targetSdk = 35
         versionCode = 26
         versionName = "1.9.7"
