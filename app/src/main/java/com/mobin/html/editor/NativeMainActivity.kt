@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.View
 import android.webkit.WebSettings
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
@@ -49,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,9 +67,12 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
@@ -167,6 +172,9 @@ class NativeMainActivity : ComponentActivity() {
         setContent {
             val darkMode = isSystemInDarkTheme()
             val palette = if (darkMode) DarkPalette else LightPalette
+            val appLayoutDirection = resolveAppLayoutDirection(
+                isRightToLeft = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            )
 
             window.statusBarColor = palette.appBackground.toArgb()
             window.navigationBarColor = palette.appBackground.toArgb()
@@ -192,30 +200,32 @@ class NativeMainActivity : ComponentActivity() {
             }
 
             MaterialTheme(colorScheme = scheme) {
-                NativeEditorScreen(
-                    text = editorText,
-                    documentRevision = documentRevision,
-                    fileName = fileName,
-                    dirty = dirty,
-                    preview = preview,
-                    message = message,
-                    palette = palette,
-                    showUnsavedDialog = showUnsavedDialog,
-                    onTextChange = {
-                        editorText = it
-                        editRevision += 1
-                        dirty = true
-                        message = "تغییرات ذخیره‌نشده"
-                    },
-                    onOpen = { requestPendingAction(PendingAction.OPEN) },
-                    onSave = { saveCurrent() },
-                    onSaveAs = { launchSaveAs() },
-                    onPreview = { preview = !preview },
-                    onRequestBack = { requestPendingAction(PendingAction.EXIT) },
-                    onSaveAndContinue = { saveAndContinue() },
-                    onDiscardAndContinue = { pendingAction?.let { runPendingAction(it) } },
-                    onCancelPending = { cancelPendingAction() }
-                )
+                CompositionLocalProvider(LocalLayoutDirection provides appLayoutDirection) {
+                    NativeEditorScreen(
+                        text = editorText,
+                        documentRevision = documentRevision,
+                        fileName = fileName,
+                        dirty = dirty,
+                        preview = preview,
+                        message = message,
+                        palette = palette,
+                        showUnsavedDialog = showUnsavedDialog,
+                        onTextChange = {
+                            editorText = it
+                            editRevision += 1
+                            dirty = true
+                            message = "تغییرات ذخیره‌نشده"
+                        },
+                        onOpen = { requestPendingAction(PendingAction.OPEN) },
+                        onSave = { saveCurrent() },
+                        onSaveAs = { launchSaveAs() },
+                        onPreview = { preview = !preview },
+                        onRequestBack = { requestPendingAction(PendingAction.EXIT) },
+                        onSaveAndContinue = { saveAndContinue() },
+                        onDiscardAndContinue = { pendingAction?.let { runPendingAction(it) } },
+                        onCancelPending = { cancelPendingAction() }
+                    )
+                }
             }
         }
     }
@@ -532,14 +542,15 @@ private fun NativeEditorScreen(
                     )
                 }
             } else {
-                Row(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .background(palette.appBackground)
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .background(palette.appBackground)
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
                     Box(
                         Modifier
                             .fillMaxHeight()
@@ -551,10 +562,12 @@ private fun NativeEditorScreen(
                     ) {
                         Text(
                             lineNumbers,
+                            modifier = Modifier.fillMaxWidth(),
                             color = palette.lineNumberText,
                             fontFamily = FontFamily.Monospace,
                             fontSize = 12.sp,
-                            lineHeight = 21.sp
+                            lineHeight = 21.sp,
+                            textAlign = TextAlign.End
                         )
                     }
                     Spacer(Modifier.width(8.dp))
@@ -608,7 +621,8 @@ private fun NativeEditorScreen(
                                 color = palette.mainText,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 13.sp,
-                                lineHeight = 21.sp
+                                lineHeight = 21.sp,
+                                textAlign = TextAlign.Start
                             ),
                             visualTransformation = syntaxHighlighter,
                             cursorBrush = SolidColor(palette.primaryAccent),
@@ -625,6 +639,7 @@ private fun NativeEditorScreen(
                             }
                         )
                     }
+                }
                 }
             }
 

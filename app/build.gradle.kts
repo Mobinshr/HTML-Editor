@@ -12,8 +12,8 @@ android {
         applicationId = "com.mobin.html.editor"
         minSdk = 26
         targetSdk = 35
-        versionCode = 28
-        versionName = "2.0.1"
+        versionCode = 29
+        versionName = "2.0.2"
     }
 
     buildFeatures {
