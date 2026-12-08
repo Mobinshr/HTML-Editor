@@ -8,3 +8,11 @@ import androidx.compose.ui.unit.LayoutDirection
  */
 internal fun resolveAppLayoutDirection(isRightToLeft: Boolean): LayoutDirection =
     if (isRightToLeft) LayoutDirection.Rtl else LayoutDirection.Ltr
+
+
+/**
+ * Keeps the line-number gutter compact while allowing wider line numbers
+ * in large documents. Values are density-independent Compose dp units.
+ */
+internal fun editorGutterWidthDp(lineNumberWidth: Int): Int =
+    maxOf(36, 16 + lineNumberWidth.coerceAtLeast(1) * 8)
