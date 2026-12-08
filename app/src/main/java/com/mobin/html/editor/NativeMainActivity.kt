@@ -202,28 +202,28 @@ class NativeMainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = scheme) {
                 CompositionLocalProvider(LocalLayoutDirection provides appLayoutDirection) {
                     NativeEditorScreen(
-                    text = editorText,
-                    documentRevision = documentRevision,
-                    fileName = fileName,
-                    dirty = dirty,
-                    preview = preview,
-                    message = message,
-                    palette = palette,
-                    showUnsavedDialog = showUnsavedDialog,
-                    onTextChange = {
-                        editorText = it
-                        editRevision += 1
-                        dirty = true
-                        message = "تغییرات ذخیره‌نشده"
-                    },
-                    onOpen = { requestPendingAction(PendingAction.OPEN) },
-                    onSave = { saveCurrent() },
-                    onSaveAs = { launchSaveAs() },
-                    onPreview = { preview = !preview },
-                    onRequestBack = { requestPendingAction(PendingAction.EXIT) },
-                    onSaveAndContinue = { saveAndContinue() },
-                    onDiscardAndContinue = { pendingAction?.let { runPendingAction(it) } },
-                    onCancelPending = { cancelPendingAction() }
+                        text = editorText,
+                        documentRevision = documentRevision,
+                        fileName = fileName,
+                        dirty = dirty,
+                        preview = preview,
+                        message = message,
+                        palette = palette,
+                        showUnsavedDialog = showUnsavedDialog,
+                        onTextChange = {
+                            editorText = it
+                            editRevision += 1
+                            dirty = true
+                            message = "تغییرات ذخیره‌نشده"
+                        },
+                        onOpen = { requestPendingAction(PendingAction.OPEN) },
+                        onSave = { saveCurrent() },
+                        onSaveAs = { launchSaveAs() },
+                        onPreview = { preview = !preview },
+                        onRequestBack = { requestPendingAction(PendingAction.EXIT) },
+                        onSaveAndContinue = { saveAndContinue() },
+                        onDiscardAndContinue = { pendingAction?.let { runPendingAction(it) } },
+                        onCancelPending = { cancelPendingAction() }
                     )
                 }
             }
@@ -544,13 +544,13 @@ private fun NativeEditorScreen(
             } else {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Row(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .background(palette.appBackground)
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .background(palette.appBackground)
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
                     Box(
                         Modifier
                             .fillMaxHeight()
