@@ -188,7 +188,7 @@ jobs:
           test -n "$VERSION_CODE"
           TAG="v$VERSION_NAME"
 
-          NOTES=$(printf '%s\nApp version: %s\nVersion code: %s\nPackage: com.mobin.html.editor\nMinimum Android: 8.0 (API 26)\nCommit: %s' '- پنجرهٔ به‌روزرسانی داخلی ساده‌تر شد و اکنون فقط فهرست تغییرات نسخه را نمایش می‌دهد.' "$VERSION_NAME" "$VERSION_CODE" "$GITHUB_SHA")
+          NOTES=$(printf '%s\nApp version: %s\nVersion code: %s\nPackage: com.mobin.html.editor\nMinimum Android: 8.0 (API 26)\nCommit: %s' '- جهت رابط برنامه با زبان سیستم هماهنگ شده و محیط کدنویسی و شماره‌خط‌ها در هر دو حالت چپ‌به‌راست باقی می‌مانند.' "$VERSION_NAME" "$VERSION_CODE" "$GITHUB_SHA")
 
           if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
             while IFS= read -r asset; do
