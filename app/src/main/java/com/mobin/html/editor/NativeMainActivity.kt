@@ -554,7 +554,7 @@ private fun NativeEditorScreen(
                     Box(
                         Modifier
                             .fillMaxHeight()
-                            .widthIn(min = 36.dp)
+                            .width(editorGutterWidthDp(lineNumberWidth).dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(palette.gutterSurface)
                             .verticalScroll(verticalScrollState)
