@@ -25,7 +25,6 @@ These checks cannot be fully simulated by GitHub-hosted CI:
 - بازیابی پیش‌نویس پس از بستن اجباری یا بازسازی Activity
 - باز و ذخیره کردن فایل با مجوزهای فقط‌خواندنی و خواندن/نوشتن در Storage Access Framework
 - آزمون رابط فارسی و انگلیسی، چرخش صفحه و فایل‌های بزرگ
-- بررسی فایل‌های حجیم، چرخش صفحه و زبان‌های فارسی/انگلیسی
 
 ## Release rule
 
