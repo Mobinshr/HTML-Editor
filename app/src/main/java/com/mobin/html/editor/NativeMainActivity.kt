@@ -232,7 +232,7 @@ class NativeMainActivity : ComponentActivity() {
                         onPreview = { preview = !preview },
                         onRequestBack = { requestPendingAction(PendingAction.EXIT) },
                         onSaveAndContinue = { saveAndContinue() },
-                        onDiscardAndContinue = { pendingAction?.let { runPendingAction(it) } },
+                        onDiscardAndContinue = { discardAndContinue() },
                         onCancelPending = { cancelPendingAction() },
                         onDocumentLimitReached = { message = getString(R.string.document_limit_reached) }
                     )
@@ -343,6 +343,22 @@ class NativeMainActivity : ComponentActivity() {
         }
     }
 
+    private fun discardAndContinue() {
+        val action = pendingAction ?: return
+        if (action == PendingAction.OPEN) {
+            editorText = ""
+            fileUri = null
+            fileName = "Untitled.html"
+            dirty = false
+            preview = false
+            editRevision += 1
+            documentRevision += 1
+            message = getString(R.string.status_ready)
+            clearDraft()
+        }
+        runPendingAction(action)
+    }
+
     private fun cancelPendingAction() {
         pendingAction = null
         showUnsavedDialog = false
@@ -390,12 +406,6 @@ class NativeMainActivity : ComponentActivity() {
                 preview = false
                 clearDraft()
                 message = getString(R.string.file_opened)
-                try {
-                    contentResolver.takePersistableUriPermission(
-                        uri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                    )
-                } catch (_: Exception) { }
             } catch (e: Exception) {
                 message = e.message ?: getString(R.string.open_file_error)
             }
