@@ -121,6 +121,16 @@ class NativeEditorAssistanceTest {
     }
 
     @Test
+    fun completionWorksAtTheEndOfALargeSingleLineDocument() {
+        val source = "x".repeat(200_000) + "con"
+        val value = TextFieldValue(source, selection = TextRange(source.length))
+
+        assertEquals("const", editorCompletionSuggestions("app.js", value).first())
+        val completed = applyEditorCompletion(value, "const")
+        assertEquals("x".repeat(200_000) + "const", completed.text)
+    }
+
+    @Test
     fun completionIsHiddenForShortPrefixesOrSelections() {
         assertEquals(
             emptyList<String>(),
