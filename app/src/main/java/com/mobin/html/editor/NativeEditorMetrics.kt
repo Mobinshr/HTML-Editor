@@ -29,8 +29,6 @@ internal class EditorLineIndex(initialText: String) {
         oldSelectionEnd: Int,
         newCaret: Int
     ) {
-        if (newText.length == indexedLength && lineStartsContentMatches(newText)) return
-
         val delta = newText.length - indexedLength
         if (oldSelectionStart != oldSelectionEnd || delta == 0) {
             rebuild(newText)
@@ -84,13 +82,6 @@ internal class EditorLineIndex(initialText: String) {
             cursorLine = lineIndex + 1,
             cursorColumn = cursor - lineStarts[lineIndex] + 1
         )
-    }
-
-    private fun lineStartsContentMatches(text: String): Boolean {
-        // The text length alone cannot detect same-length replacements. The editor
-        // explicitly calls rebuild for those operations, so unchanged-length updates
-        // are considered identical only when they are not reported as content edits.
-        return false
     }
 
     private companion object {
