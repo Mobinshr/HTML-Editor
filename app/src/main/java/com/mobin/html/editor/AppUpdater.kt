@@ -154,15 +154,15 @@ internal object AppUpdateClient {
     ): String {
         val lines = body.lineSequence().toList()
         val preferredPattern = if (preferPersian) {
-            Regex("""#{1,6}\\s*تغییرات\\s*""", RegexOption.IGNORE_CASE)
+            Regex("""#{1,6}\s*تغییرات\s*""", RegexOption.IGNORE_CASE)
         } else {
-            Regex("""#{1,6}\\s*(?:changes|what's changed)\\s*""", RegexOption.IGNORE_CASE)
+            Regex("""#{1,6}\s*(?:changes|what's changed)\s*""", RegexOption.IGNORE_CASE)
         }
         val headerIndex = lines.indexOfFirst { preferredPattern.matches(it.trim()) }
         if (headerIndex >= 0) {
             val section = lines.drop(headerIndex + 1)
                 .takeWhile { !it.trim().startsWith("#") }
-                .joinToString("\\n")
+                .joinToString("\n")
                 .trim()
             if (section.isNotBlank()) return section
         }
@@ -185,7 +185,7 @@ internal object AppUpdateClient {
                     !normalized.startsWith("Scanner Android release") &&
                     !normalized.startsWith("File Manager Android release")
             }
-            .joinToString("\\n")
+            .joinToString("\n")
             .ifBlank { fallback }
     }
 
