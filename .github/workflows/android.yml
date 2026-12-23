@@ -191,28 +191,27 @@ jobs:
           TAG="v$VERSION_NAME"
 
           NOTES=$(cat <<EOF
-## تغییرات
-- بازیابی خودکار پیش‌نویس‌های ذخیره‌نشده پس از بسته‌شدن ناگهانی برنامه.
-- بهبود عملکرد ویرایش و محاسبه موقعیت مکان‌نما در فایل‌های طولانی.
-- اصلاح بازگشت از پیش‌نمایش، ذخیره فایل و مجوزهای دسترسی.
-- تکمیل رابط کاربری انگلیسی و فارسی و یادداشت انتشار متناسب با زبان گوشی.
-- نگهداری دو انتشار پایدار آخر؛ هر انتشار فقط یک APK دارد.
+          ## تغییرات
+          - بازیابی خودکار پیش‌نویس‌های ذخیره‌نشده پس از بسته‌شدن ناگهانی برنامه.
+          - بهبود عملکرد ویرایش و محاسبه موقعیت مکان‌نما در فایل‌های طولانی.
+          - اصلاح بازگشت از پیش‌نمایش، ذخیره فایل و مجوزهای دسترسی.
+          - تکمیل رابط کاربری انگلیسی و فارسی و یادداشت انتشار متناسب با زبان گوشی.
+          - نگهداری دو انتشار پایدار آخر؛ هر انتشار فقط یک APK دارد.
 
-## Changes
-- Recover unsaved drafts after an unexpected app or process exit.
-- Improve editor input handling and cursor metrics for long documents.
-- Fix Back navigation from preview and strengthen document URI permissions.
-- Complete English and Persian UI strings and localize release notes.
-- Retain the latest two published releases with one APK asset per release.
+          ## Changes
+          - Recover unsaved drafts after an unexpected app or process exit.
+          - Improve editor input handling and cursor metrics for long documents.
+          - Fix Back navigation from preview and strengthen document URI permissions.
+          - Complete English and Persian UI strings and localize release notes.
+          - Retain the latest two published releases with one APK asset per release.
 
-App version: $VERSION_NAME
-Version code: $VERSION_CODE
-Package: com.mobin.html.editor
-Minimum Android: 8.0 (API 26)
-Commit: $GITHUB_SHA
-EOF
-)
-
+          App version: $VERSION_NAME
+          Version code: $VERSION_CODE
+          Package: com.mobin.html.editor
+          Minimum Android: 8.0 (API 26)
+          Commit: $GITHUB_SHA
+          EOF
+          )
           if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
             while IFS= read -r asset; do
               [ -z "$asset" ] && continue
