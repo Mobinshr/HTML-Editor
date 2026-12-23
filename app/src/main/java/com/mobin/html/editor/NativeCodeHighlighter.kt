@@ -119,7 +119,7 @@ internal class NativeCodeHighlighter(fileName: String) : VisualTransformation {
     }
 
     private companion object {
-        const val MAX_HIGHLIGHT_LENGTH = 120_000
+        const val MAX_HIGHLIGHT_LENGTH = 60_000
         val COMMENT_COLOR = Color(0xFF7F91A8)
         val TAG_COLOR = Color(0xFF7DD3FC)
         val ATTRIBUTE_COLOR = Color(0xFFFFC078)
