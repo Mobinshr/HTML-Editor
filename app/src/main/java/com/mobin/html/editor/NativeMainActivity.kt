@@ -522,18 +522,19 @@ private fun NativeEditorScreen(
     var menuExpanded by remember { mutableStateOf(false) }
     val verticalScrollState = rememberScrollState()
     val horizontalScrollState = rememberScrollState()
+    val lineIndex = remember { EditorLineIndex(text) }
 
     LaunchedEffect(documentRevision) {
         if (text != fieldValue.text) {
             val caret = fieldValue.selection.start.coerceIn(0, text.length)
+            lineIndex.rebuild(text)
             fieldValue = TextFieldValue(text, selection = TextRange(caret))
         }
     }
 
     val cursor = fieldValue.selection.start.coerceIn(0, fieldValue.text.length)
     val completions = remember(fileName, fieldValue) { editorCompletionSuggestions(fileName, fieldValue) }
-    val lineIndex = remember(fieldValue.text) { EditorLineIndex(fieldValue.text) }
-    val cursorMetrics = remember(lineIndex, cursor, fieldValue.text.length) {
+    val cursorMetrics = remember(lineIndex, lineIndex.revision, cursor, fieldValue.text.length) {
         lineIndex.metrics(cursor, fieldValue.text.length)
     }
     val lineCount = cursorMetrics.lineCount
@@ -685,8 +686,13 @@ private fun NativeEditorScreen(
                                         modifier = Modifier.clip(RoundedCornerShape(8.dp))
                                             .clickable {
                                                 val completed = applyEditorCompletion(fieldValue, suggestion)
-                                                fieldValue = completed
-                                                onTextChange(completed.text)
+                                                if (completed.text.length <= MAX_DOCUMENT_CHARACTERS) {
+                                                    lineIndex.rebuild(completed.text)
+                                                    fieldValue = completed
+                                                    onTextChange(completed.text)
+                                                } else {
+                                                    onDocumentLimitReached()
+                                                }
                                             },
                                         color = palette.gutterSurface,
                                         shape = RoundedCornerShape(8.dp)
@@ -708,10 +714,22 @@ private fun NativeEditorScreen(
                                 if (proposed.text.length > MAX_DOCUMENT_CHARACTERS) {
                                     onDocumentLimitReached()
                                 } else {
-                                    val previousText = fieldValue.text
-                                    val assisted = assistEditorInput(fieldValue, proposed, fileName)
-                                    fieldValue = assisted
-                                    if (assisted.text != previousText) onTextChange(assisted.text)
+                                    val previousValue = fieldValue
+                                    val assisted = assistEditorInput(previousValue, proposed, fileName)
+                                    if (assisted.text.length > MAX_DOCUMENT_CHARACTERS) {
+                                        onDocumentLimitReached()
+                                    } else {
+                                        if (assisted.text != previousValue.text) {
+                                            lineIndex.update(
+                                                assisted.text,
+                                                previousValue.selection.start,
+                                                previousValue.selection.end,
+                                                assisted.selection.start
+                                            )
+                                        }
+                                        fieldValue = assisted
+                                        if (assisted.text != previousValue.text) onTextChange(assisted.text)
+                                    }
                                 }
                             },
                             modifier = Modifier
