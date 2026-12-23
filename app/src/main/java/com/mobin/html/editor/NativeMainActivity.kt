@@ -443,9 +443,9 @@ class NativeMainActivity : ComponentActivity() {
                 val changedDuringSave = editRevision != revisionSnapshot
                 dirty = changedDuringSave
                 message = if (changedDuringSave) {
-                    "نسخه ذخیره شد؛ تغییرات جدید ذخیره‌نشده‌اند"
+                    getString(R.string.save_incomplete)
                 } else {
-                    "ذخیره شد"
+                    getString(R.string.saved)
                 }
                 savedSuccessfully = true
                 if (changedDuringSave) scheduleDraftSave() else clearDraft()
