@@ -161,7 +161,21 @@ internal object AppUpdateClient {
         val headerIndex = lines.indexOfFirst { preferredPattern.matches(it.trim()) }
         if (headerIndex >= 0) {
             val section = lines.drop(headerIndex + 1)
-                .takeWhile { !it.trim().startsWith("#") }
+                .takeWhile { line ->
+                    val normalized = line.trim()
+                        .removePrefix("- ")
+                        .removePrefix("* ")
+                        .replace("**", "")
+                        .trim()
+                    !line.trim().startsWith("#") &&
+                        !normalized.startsWith("App version:") &&
+                        !normalized.startsWith("Version code:") &&
+                        !normalized.startsWith("Package:") &&
+                        !normalized.startsWith("Minimum Android:") &&
+                        !normalized.startsWith("Release tag:") &&
+                        !normalized.startsWith("APK file:") &&
+                        !normalized.startsWith("Commit:")
+                }
                 .joinToString("\n")
                 .trim()
             if (section.isNotBlank()) return section
