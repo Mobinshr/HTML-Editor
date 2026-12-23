@@ -144,6 +144,7 @@ class NativeMainActivity : ComponentActivity() {
     private var message by mutableStateOf("")
     private val draftStore by lazy { EditorDraftStore(filesDir) }
     private var draftSaveJob: Job? = null
+    @Volatile private var draftGeneration: Long = 0L
     private var showUnsavedDialog by mutableStateOf(false)
     private var saveInProgress by mutableStateOf(false)
     private var editRevision = 0L
@@ -259,15 +260,20 @@ class NativeMainActivity : ComponentActivity() {
         if (!dirty) return
         val contentSnapshot = editorText
         val nameSnapshot = fileName
+        val generation = ++draftGeneration
         draftSaveJob?.cancel()
         draftSaveJob = lifecycleScope.launch {
             delay(700L)
             try {
                 withContext(Dispatchers.IO) {
-                    draftStore.save(EditorDraft(nameSnapshot, contentSnapshot))
+                    if (generation == draftGeneration) {
+                        draftStore.save(EditorDraft(nameSnapshot, contentSnapshot))
+                    }
                 }
             } catch (_: Exception) {
-                if (dirty) message = getString(R.string.draft_save_failed)
+                if (dirty && generation == draftGeneration) {
+                    message = getString(R.string.draft_save_failed)
+                }
             }
         }
     }
@@ -276,13 +282,17 @@ class NativeMainActivity : ComponentActivity() {
         if (!dirty) return
         val contentSnapshot = editorText
         val nameSnapshot = fileName
+        val generation = ++draftGeneration
         draftSaveJob?.cancel()
         lifecycleScope.launch(Dispatchers.IO) {
-            runCatching { draftStore.save(EditorDraft(nameSnapshot, contentSnapshot)) }
+            if (generation == draftGeneration) {
+                runCatching { draftStore.save(EditorDraft(nameSnapshot, contentSnapshot)) }
+            }
         }
     }
 
     private fun clearDraft() {
+        draftGeneration += 1
         draftSaveJob?.cancel()
         // EditorDraftStore synchronizes reads/writes; this waits for any active
         // atomic save before deleting the draft, preventing a stale rewrite.
@@ -317,6 +327,7 @@ class NativeMainActivity : ComponentActivity() {
         when (action) {
             PendingAction.OPEN -> openFile.launch(arrayOf("*/*"))
             PendingAction.EXIT -> {
+                dirty = false
                 clearDraft()
                 finish()
             }
