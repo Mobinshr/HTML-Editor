@@ -6,99 +6,75 @@ import androidx.compose.ui.text.TextRange
 /**
  * Small editing helpers for the native Compose editor.
  *
- * Only a single-character insertion with a collapsed selection is assisted.
- * Paste operations, replacements, and selected-range edits stay untouched.
+ * The hot path only inspects the character at the old caret and a short local
+ * line. It avoids comparing the complete old/new document on each keystroke.
+ * Multi-character paste and replacement operations are left untouched.
  */
 internal fun assistEditorInput(
     previous: TextFieldValue,
     proposed: TextFieldValue,
     fileName: String = ""
 ): TextFieldValue {
-    val extension = fileName.substringAfterLast('.', "").lowercase()
-    val supportsAngleBrackets = extension == "html" || extension == "htm" ||
-        extension == "xml" || extension == "svg"
+    if (!previous.selection.collapsed || !proposed.selection.collapsed) return proposed
+
     val oldText = previous.text
     val newText = proposed.text
+    val oldCaret = previous.selection.start.coerceIn(0, oldText.length)
+    val newCaret = proposed.selection.start.coerceIn(0, newText.length)
 
-    // Skip a closing character that is already immediately under the caret.
-    if (
-        previous.selection.collapsed &&
-        proposed.selection.collapsed &&
-        newText.length == oldText.length + 1
-    ) {
-        val oldCaret = previous.selection.start.coerceIn(0, oldText.length)
-        val typedAtCaret = newText.getOrNull(oldCaret)
-        val isSkippableClosing = typedAtCaret == ')' || typedAtCaret == ']' ||
-            typedAtCaret == '}' || typedAtCaret == '"' || typedAtCaret == '\'' ||
-            typedAtCaret == 96.toChar() || (supportsAngleBrackets && typedAtCaret == '>')
-        if (
-            isSkippableClosing &&
-            newText.regionMatches(0, oldText, 0, oldCaret) &&
-            newText.regionMatches(oldCaret + 1, oldText, oldCaret, oldText.length - oldCaret) &&
-            newText.getOrNull(oldCaret) == oldText.getOrNull(oldCaret) &&
-            proposed.selection.start == oldCaret + 1
-        ) {
+    // Pairing is deliberately limited to a single typed character at the caret.
+    if (newText.length == oldText.length + 1 && newCaret == oldCaret + 1) {
+        val typed = newText.getOrNull(oldCaret) ?: return proposed
+        val extension = fileName.substringAfterLast('.', "").lowercase()
+        val supportsAngleBrackets = extension == "html" || extension == "htm" ||
+            extension == "xml" || extension == "svg"
+
+        // Skip a closing character that is already immediately under the caret.
+        val isSkippableClosing = typed == ')' || typed == ']' || typed == '}' ||
+            typed == '"' || typed == '\'' || typed == 96.toChar() ||
+            (supportsAngleBrackets && typed == '>')
+        if (isSkippableClosing && oldText.getOrNull(oldCaret) == typed) {
             return TextFieldValue(oldText, selection = TextRange(oldCaret + 1))
         }
-    }
 
-    if (!proposed.selection.collapsed) return proposed
-
-    var prefix = 0
-    while (prefix < oldText.length && prefix < newText.length && oldText[prefix] == newText[prefix]) {
-        prefix++
-    }
-
-    var oldEnd = oldText.length
-    var newEnd = newText.length
-    while (oldEnd > prefix && newEnd > prefix && oldText[oldEnd - 1] == newText[newEnd - 1]) {
-        oldEnd--
-        newEnd--
-    }
-
-    val removedLength = oldEnd - prefix
-    val insertedLength = newEnd - prefix
-    val caret = proposed.selection.start.coerceIn(0, newText.length)
-    if (removedLength != 0 || insertedLength != 1 || caret != prefix + 1) return proposed
-
-    val typed = newText[prefix]
-    val closing = when (typed) {
-        '(' -> ')'
-        '[' -> ']'
-        '{' -> '}'
-        '"' -> '"'
-        '\'' -> '\''
-        else -> if (typed == 96.toChar()) typed else if (supportsAngleBrackets && typed == '<') '>' else null
-    }
-
-    if (closing != null) {
-        if (newText.getOrNull(caret) == closing) {
-            return proposed.copy(selection = TextRange(caret + 1))
+        val closing = when (typed) {
+            '(' -> ')'
+            '[' -> ']'
+            '{' -> '}'
+            '"' -> '"'
+            '\'' -> '\''
+            else -> if (typed == 96.toChar()) typed else if (supportsAngleBrackets && typed == '<') '>' else null
         }
-        val completed = StringBuilder(newText.length + 1)
-            .append(newText, 0, caret)
-            .append(closing)
-            .append(newText, caret, newText.length)
-            .toString()
-        return TextFieldValue(completed, selection = TextRange(caret))
-    }
+        if (closing != null) {
+            if (newText.getOrNull(newCaret) == closing) {
+                return proposed.copy(selection = TextRange(newCaret + 1))
+            }
+            val completed = StringBuilder(newText.length + 1)
+                .append(newText, 0, newCaret)
+                .append(closing)
+                .append(newText, newCaret, newText.length)
+                .toString()
+            return TextFieldValue(completed, selection = TextRange(newCaret))
+        }
 
-    if (typed == '\n') {
-        val lineStart = newText.lastIndexOf('\n', caret - 2) + 1
-        val baseIndent = newText.substring(lineStart, caret - 1)
-            .takeWhile { it == ' ' || it == '\t' }
-        val lastContent = newText.substring(lineStart, caret - 1).trimEnd().lastOrNull()
-        val extraIndent = if (lastContent == '{' || lastContent == '[' || lastContent == '(') "    " else ""
-        val innerIndent = baseIndent + extraIndent
-        val nextContent = newText.substring(caret).firstOrNull { it != ' ' && it != '\t' }
-        val closingAhead = nextContent == '}' || nextContent == ']' || nextContent == ')'
-        val insertion = if (closingAhead) "$innerIndent\n$baseIndent" else innerIndent
-        val completed = StringBuilder(newText.length + insertion.length)
-            .append(newText, 0, caret)
-            .append(insertion)
-            .append(newText, caret, newText.length)
-            .toString()
-        return TextFieldValue(completed, selection = TextRange(caret + innerIndent.length))
+        if (typed == '\n') {
+            val lineStart = newText.lastIndexOf('\n', oldCaret - 1) + 1
+            val currentLine = newText.substring(lineStart, oldCaret)
+            val baseIndent = currentLine.takeWhile { it == ' ' || it == '\t' }
+            val lastContent = currentLine.trimEnd().lastOrNull()
+            val extraIndent = if (lastContent == '{' || lastContent == '[' || lastContent == '(') "    " else ""
+            val innerIndent = baseIndent + extraIndent
+            val nextContent = newText.substring(newCaret).takeWhile { it == ' ' || it == '\t' }
+                .let { whitespace -> newText.getOrNull(newCaret + whitespace.length) }
+            val closingAhead = nextContent == '}' || nextContent == ']' || nextContent == ')'
+            val insertion = if (closingAhead) "$innerIndent\n$baseIndent" else innerIndent
+            val completed = StringBuilder(newText.length + insertion.length)
+                .append(newText, 0, newCaret)
+                .append(insertion)
+                .append(newText, newCaret, newText.length)
+                .toString()
+            return TextFieldValue(completed, selection = TextRange(newCaret + innerIndent.length))
+        }
     }
 
     return proposed
@@ -131,7 +107,9 @@ internal fun editorCompletionSuggestions(
 ): List<String> {
     if (!value.selection.collapsed || limit <= 0) return emptyList()
     val cursor = value.selection.start.coerceIn(0, value.text.length)
-    val prefix = value.text.substring(0, cursor)
+    // Only scan a bounded suffix; a single-line/minified file must not cause
+    // a full-document walk every time the caret moves.
+    val prefix = value.text.substring(0, cursor).takeLast(64)
         .takeLastWhile { it.isLetterOrDigit() || it == '_' || it == '-' }
     if (prefix.length < 2) return emptyList()
 
@@ -170,7 +148,7 @@ internal fun editorCompletionSuggestions(
 internal fun applyEditorCompletion(value: TextFieldValue, suggestion: String): TextFieldValue {
     if (!value.selection.collapsed || suggestion.isBlank()) return value
     val cursor = value.selection.start.coerceIn(0, value.text.length)
-    val prefix = value.text.substring(0, cursor)
+    val prefix = value.text.substring(0, cursor).takeLast(64)
         .takeLastWhile { it.isLetterOrDigit() || it == '_' || it == '-' }
     if (prefix.isEmpty()) return value
     val start = cursor - prefix.length

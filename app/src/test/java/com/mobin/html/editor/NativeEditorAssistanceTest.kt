@@ -132,6 +132,18 @@ class NativeEditorAssistanceTest {
         )
     }
     @Test
+    fun multiCharacterPasteIsNotAlteredByTypingAssistance() {
+        val previous = TextFieldValue("const value = ")
+        val pastedText = "const value = <div>" + '\n' + "</div>"
+        val pasted = TextFieldValue(pastedText, selection = TextRange(pastedText.length))
+
+        val result = assistEditorInput(previous, pasted, "index.html")
+
+        assertEquals(pasted.text, result.text)
+        assertEquals(pasted.selection, result.selection)
+    }
+
+    @Test
     fun languageDetectionHandlesSupportedExtensionsCaseInsensitively() {
         assertEquals("HTML", languageName("index.HTML"))
         assertEquals("CSS", languageName("styles.css"))

@@ -25,7 +25,7 @@ internal fun languageName(fileName: String): String = when (fileName.substringAf
 internal class NativeCodeHighlighter(fileName: String) : VisualTransformation {
     private val extension = fileName.substringAfterLast('.', "").lowercase()
 
-    private var cachedInput: AnnotatedString? = null
+    private var cachedSource: String? = null
     private var cachedResult: TransformedText? = null
 
     private val tokenPattern: Regex? = when (extension) {
@@ -51,11 +51,10 @@ internal class NativeCodeHighlighter(fileName: String) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         // Compose may ask for the same transformation more than once during layout.
         // Reuse the previous result instead of running the regex scanner again.
-        if (cachedInput === text) {
+        val source = text.text
+        if (cachedSource === source) {
             return cachedResult ?: TransformedText(text, OffsetMapping.Identity)
         }
-
-        val source = text.text
         val pattern = tokenPattern
         val result = if (pattern == null || source.isEmpty() || source.length > MAX_HIGHLIGHT_LENGTH) {
             TransformedText(text, OffsetMapping.Identity)
@@ -71,7 +70,7 @@ internal class NativeCodeHighlighter(fileName: String) : VisualTransformation {
             TransformedText(highlighted, OffsetMapping.Identity)
         }
 
-        cachedInput = text
+        cachedSource = source
         cachedResult = result
         return result
     }
@@ -120,7 +119,7 @@ internal class NativeCodeHighlighter(fileName: String) : VisualTransformation {
     }
 
     private companion object {
-        const val MAX_HIGHLIGHT_LENGTH = 120_000
+        const val MAX_HIGHLIGHT_LENGTH = 60_000
         val COMMENT_COLOR = Color(0xFF7F91A8)
         val TAG_COLOR = Color(0xFF7DD3FC)
         val ATTRIBUTE_COLOR = Color(0xFFFFC078)

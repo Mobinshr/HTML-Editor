@@ -73,10 +73,13 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -138,7 +141,11 @@ class NativeMainActivity : ComponentActivity() {
     private var fileUri by mutableStateOf<Uri?>(null)
     private var dirty by mutableStateOf(false)
     private var preview by mutableStateOf(false)
-    private var message by mutableStateOf("آماده")
+    private var message by mutableStateOf("")
+    private val draftStore by lazy { EditorDraftStore(filesDir) }
+    private var draftSaveJob: Job? = null
+    @Volatile private var draftGeneration: Long = 0L
+    private val draftOperationLock = Any()
     private var showUnsavedDialog by mutableStateOf(false)
     private var saveInProgress by mutableStateOf(false)
     private var editRevision = 0L
@@ -162,13 +169,15 @@ class NativeMainActivity : ComponentActivity() {
         if (result.resultCode == Activity.RESULT_OK && uri != null) {
             writeDocument(uri, snapshot ?: editorText, revision, continuation)
         } else {
-            message = "ذخیره لغو شد"
+            message = getString(R.string.save_cancelled)
             if (continuation != null) showUnsavedDialog = true
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        restoreDraft()
+        if (message.isBlank()) message = getString(R.string.status_ready)
         setContent {
             val darkMode = isSystemInDarkTheme()
             val palette = if (darkMode) DarkPalette else LightPalette
@@ -214,7 +223,8 @@ class NativeMainActivity : ComponentActivity() {
                             editorText = it
                             editRevision += 1
                             dirty = true
-                            message = "تغییرات ذخیره‌نشده"
+                            message = getString(R.string.unsaved_changes)
+                            scheduleDraftSave()
                         },
                         onOpen = { requestPendingAction(PendingAction.OPEN) },
                         onSave = { saveCurrent() },
@@ -222,17 +232,94 @@ class NativeMainActivity : ComponentActivity() {
                         onPreview = { preview = !preview },
                         onRequestBack = { requestPendingAction(PendingAction.EXIT) },
                         onSaveAndContinue = { saveAndContinue() },
-                        onDiscardAndContinue = { pendingAction?.let { runPendingAction(it) } },
-                        onCancelPending = { cancelPendingAction() }
+                        onDiscardAndContinue = { discardAndContinue() },
+                        onCancelPending = { cancelPendingAction() },
+                        onDocumentLimitReached = { message = getString(R.string.document_limit_reached) }
                     )
                 }
             }
         }
     }
 
+    override fun onPause() {
+        persistDraftNow()
+        super.onPause()
+    }
+
+    private fun restoreDraft() {
+        val draft = runCatching { draftStore.read() }.getOrNull() ?: return
+        editorText = draft.content
+        fileName = draft.fileName.ifBlank { "Untitled.html" }
+        fileUri = null
+        dirty = true
+        editRevision += 1
+        documentRevision += 1
+        message = getString(R.string.draft_recovered)
+    }
+
+    private fun scheduleDraftSave() {
+        if (!dirty) return
+        val contentSnapshot = editorText
+        val nameSnapshot = fileName
+        val generation = ++draftGeneration
+        draftSaveJob?.cancel()
+        draftSaveJob = lifecycleScope.launch {
+            delay(700L)
+            try {
+                withContext(Dispatchers.IO) {
+                    synchronized(draftOperationLock) {
+                        if (generation == draftGeneration) {
+                            draftStore.save(EditorDraft(nameSnapshot, contentSnapshot))
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                if (dirty && generation == draftGeneration) {
+                    message = getString(R.string.draft_save_failed)
+                }
+            }
+        }
+    }
+
+    private fun persistDraftNow() {
+        if (!dirty) return
+        val contentSnapshot = editorText
+        val nameSnapshot = fileName
+        val generation = ++draftGeneration
+        draftSaveJob?.cancel()
+        // The text buffer is capped at 512,000 characters, so a single
+        // synchronous checkpoint on pause is bounded and survives Activity
+        // destruction during configuration changes.
+        synchronized(draftOperationLock) {
+            if (generation == draftGeneration) {
+                runCatching { draftStore.save(EditorDraft(nameSnapshot, contentSnapshot)) }
+                    .onFailure { message = getString(R.string.draft_save_failed) }
+            }
+        }
+    }
+
+    private fun clearDraft() {
+        draftGeneration += 1
+        draftSaveJob?.cancel()
+        // EditorDraftStore synchronizes reads/writes; this waits for any active
+        // atomic save before deleting the draft, preventing a stale rewrite.
+        synchronized(draftOperationLock) {
+            runCatching { draftStore.clear() }
+        }
+    }
+
+    private fun persistUriPermissions(uri: Uri) {
+        try {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: Exception) { }
+        try {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        } catch (_: Exception) { }
+    }
+
     private fun requestPendingAction(action: PendingAction) {
         if (saveInProgress) {
-            message = "ذخیره در حال انجام است"
+            message = getString(R.string.save_in_progress)
             return
         }
         if (dirty) {
@@ -248,8 +335,28 @@ class NativeMainActivity : ComponentActivity() {
         showUnsavedDialog = false
         when (action) {
             PendingAction.OPEN -> openFile.launch(arrayOf("*/*"))
-            PendingAction.EXIT -> finish()
+            PendingAction.EXIT -> {
+                dirty = false
+                clearDraft()
+                finish()
+            }
         }
+    }
+
+    private fun discardAndContinue() {
+        val action = pendingAction ?: return
+        if (action == PendingAction.OPEN) {
+            editorText = ""
+            fileUri = null
+            fileName = "Untitled.html"
+            dirty = false
+            preview = false
+            editRevision += 1
+            documentRevision += 1
+            message = getString(R.string.status_ready)
+            clearDraft()
+        }
+        runPendingAction(action)
     }
 
     private fun cancelPendingAction() {
@@ -259,7 +366,7 @@ class NativeMainActivity : ComponentActivity() {
 
     private fun saveAndContinue() {
         if (saveInProgress) {
-            message = "ذخیره در حال انجام است"
+            message = getString(R.string.save_in_progress)
             return
         }
         val action = pendingAction ?: return
@@ -274,7 +381,7 @@ class NativeMainActivity : ComponentActivity() {
             try {
                 val content = withContext(Dispatchers.IO) {
                     val input = contentResolver.openInputStream(uri)
-                        ?: throw IllegalStateException("فایل قابل خواندن نیست")
+                        ?: throw IllegalStateException(getString(R.string.file_unreadable))
                     input.bufferedReader(Charsets.UTF_8).use { reader ->
                         val output = StringBuilder()
                         val buffer = CharArray(8192)
@@ -282,13 +389,14 @@ class NativeMainActivity : ComponentActivity() {
                             val count = reader.read(buffer)
                             if (count < 0) break
                             if (output.length + count > MAX_DOCUMENT_CHARACTERS) {
-                                throw IllegalStateException("این فایل از سقف ۵۱۲ هزار نویسه بزرگ‌تر است؛ برای جلوگیری از کندی و مصرف حافظه باز نشد")
+                                throw IllegalStateException(getString(R.string.file_too_large))
                             }
                             output.append(buffer, 0, count)
                         }
                         output.toString()
                     }
                 }
+                persistUriPermissions(uri)
                 fileUri = uri
                 fileName = queryName(uri) ?: "Untitled.html"
                 editorText = content
@@ -296,22 +404,17 @@ class NativeMainActivity : ComponentActivity() {
                 editRevision += 1
                 dirty = false
                 preview = false
-                message = "فایل باز شد"
-                try {
-                    contentResolver.takePersistableUriPermission(
-                        uri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                    )
-                } catch (_: Exception) { }
+                clearDraft()
+                message = getString(R.string.file_opened)
             } catch (e: Exception) {
-                message = e.message ?: "خطا در باز کردن فایل"
+                message = e.message ?: getString(R.string.open_file_error)
             }
         }
     }
 
     private fun saveCurrent(afterSave: (() -> Unit)? = null) {
         if (saveInProgress) {
-            message = "ذخیره در حال انجام است"
+            message = getString(R.string.save_in_progress)
             return
         }
         val target = fileUri
@@ -324,7 +427,7 @@ class NativeMainActivity : ComponentActivity() {
 
     private fun launchSaveAs(afterSave: (() -> Unit)? = null) {
         if (saveInProgress) {
-            message = "ذخیره در حال انجام است"
+            message = getString(R.string.save_in_progress)
             return
         }
         val suggestedName = fileName.ifBlank { "Untitled.html" }
@@ -333,6 +436,11 @@ class NativeMainActivity : ComponentActivity() {
         pendingSaveContinuation = afterSave
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            )
             type = mimeTypeForFileName(suggestedName)
             putExtra(Intent.EXTRA_TITLE, suggestedName)
         }
@@ -346,7 +454,7 @@ class NativeMainActivity : ComponentActivity() {
         afterSave: (() -> Unit)?
     ) {
         if (saveInProgress) {
-            message = "ذخیره در حال انجام است"
+            message = getString(R.string.save_in_progress)
             if (afterSave != null) showUnsavedDialog = true
             return
         }
@@ -357,20 +465,26 @@ class NativeMainActivity : ComponentActivity() {
                 withContext(Dispatchers.IO) {
                     contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
                         it.write(contentSnapshot)
-                    } ?: throw IllegalStateException("فایل برای نوشتن در دسترس نیست")
+                    } ?: throw IllegalStateException(getString(R.string.file_not_writable))
                 }
+                persistUriPermissions(uri)
                 fileUri = uri
                 fileName = queryName(uri) ?: fileName
                 val changedDuringSave = editRevision != revisionSnapshot
                 dirty = changedDuringSave
                 message = if (changedDuringSave) {
-                    "نسخه ذخیره شد؛ تغییرات جدید ذخیره‌نشده‌اند"
+                    getString(R.string.save_incomplete)
                 } else {
-                    "ذخیره شد"
+                    getString(R.string.saved)
                 }
                 savedSuccessfully = true
+                if (changedDuringSave) scheduleDraftSave() else clearDraft()
             } catch (e: Exception) {
-                message = e.message ?: "خطا در ذخیرهٔ فایل"
+                message = if (e is SecurityException) {
+                    getString(R.string.file_not_writable)
+                } else {
+                    e.message ?: getString(R.string.save_error)
+                }
                 if (afterSave != null) showUnsavedDialog = true
             } finally {
                 saveInProgress = false
@@ -415,26 +529,33 @@ private fun NativeEditorScreen(
     onRequestBack: () -> Unit,
     onSaveAndContinue: () -> Unit,
     onDiscardAndContinue: () -> Unit,
-    onCancelPending: () -> Unit
+    onCancelPending: () -> Unit,
+    onDocumentLimitReached: () -> Unit
 ) {
-    BackHandler { onRequestBack() }
+    BackHandler {
+        if (preview) onPreview() else onRequestBack()
+    }
 
     val syntaxHighlighter = remember(fileName) { NativeCodeHighlighter(fileName) }
     var fieldValue by remember { mutableStateOf(TextFieldValue(text)) }
     var menuExpanded by remember { mutableStateOf(false) }
     val verticalScrollState = rememberScrollState()
     val horizontalScrollState = rememberScrollState()
+    val lineIndex = remember { EditorLineIndex(text) }
 
     LaunchedEffect(documentRevision) {
         if (text != fieldValue.text) {
             val caret = fieldValue.selection.start.coerceIn(0, text.length)
+            lineIndex.rebuild(text)
             fieldValue = TextFieldValue(text, selection = TextRange(caret))
         }
     }
 
     val cursor = fieldValue.selection.start.coerceIn(0, fieldValue.text.length)
     val completions = remember(fileName, fieldValue) { editorCompletionSuggestions(fileName, fieldValue) }
-    val cursorMetrics = calculateEditorCursorMetrics(fieldValue.text, cursor)
+    val cursorMetrics = remember(lineIndex, lineIndex.revision, cursor, fieldValue.text.length) {
+        lineIndex.metrics(cursor, fieldValue.text.length)
+    }
     val lineCount = cursorMetrics.lineCount
     val cursorLine = cursorMetrics.cursorLine
     val cursorColumn = cursorMetrics.cursorColumn
@@ -471,25 +592,25 @@ private fun NativeEditorScreen(
                     )
                 }
                 IconButton(onClick = onOpen, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Default.FolderOpen, contentDescription = "باز کردن فایل", tint = palette.mainText)
+                    Icon(Icons.Default.FolderOpen, contentDescription = stringResource(R.string.open_file), tint = palette.mainText)
                 }
                 IconButton(onClick = onSave, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Default.Save, contentDescription = "ذخیره فایل", tint = palette.mainText)
+                    Icon(Icons.Default.Save, contentDescription = stringResource(R.string.save_file), tint = palette.mainText)
                 }
                 IconButton(onClick = onPreview, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = "پیش‌نمایش", tint = palette.primaryAccent)
+                    Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.preview), tint = palette.primaryAccent)
                 }
                 AppUpdateControl()
                 Box {
                     IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(44.dp)) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "گزینه‌های بیشتر", tint = palette.mainText)
+                        Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_options), tint = palette.mainText)
                     }
                     DropdownMenu(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("ذخیره با نام") },
+                            text = { Text(stringResource(R.string.save_as)) },
                             onClick = { menuExpanded = false; onSaveAs() }
                         )
                     }
@@ -508,13 +629,13 @@ private fun NativeEditorScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            "پیش‌نمایش صفحه",
+                            stringResource(R.string.preview_page),
                             color = palette.mainText,
                             fontWeight = FontWeight.Medium,
                             fontSize = 13.sp,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(onClick = onPreview) { Text("بازگشت به کد") }
+                        TextButton(onClick = onPreview) { Text(stringResource(R.string.back_to_code)) }
                     }
                     AndroidView(
                         modifier = Modifier.weight(1f).fillMaxWidth().background(Color.White),
@@ -584,8 +705,13 @@ private fun NativeEditorScreen(
                                         modifier = Modifier.clip(RoundedCornerShape(8.dp))
                                             .clickable {
                                                 val completed = applyEditorCompletion(fieldValue, suggestion)
-                                                fieldValue = completed
-                                                onTextChange(completed.text)
+                                                if (completed.text.length <= MAX_DOCUMENT_CHARACTERS) {
+                                                    lineIndex.rebuild(completed.text)
+                                                    fieldValue = completed
+                                                    onTextChange(completed.text)
+                                                } else {
+                                                    onDocumentLimitReached()
+                                                }
                                             },
                                         color = palette.gutterSurface,
                                         shape = RoundedCornerShape(8.dp)
@@ -604,10 +730,26 @@ private fun NativeEditorScreen(
                         BasicTextField(
                             value = fieldValue,
                             onValueChange = { proposed ->
-                                val previousText = fieldValue.text
-                                val assisted = assistEditorInput(fieldValue, proposed, fileName)
-                                fieldValue = assisted
-                                if (assisted.text != previousText) onTextChange(assisted.text)
+                                if (proposed.text.length > MAX_DOCUMENT_CHARACTERS) {
+                                    onDocumentLimitReached()
+                                } else {
+                                    val previousValue = fieldValue
+                                    val assisted = assistEditorInput(previousValue, proposed, fileName)
+                                    if (assisted.text.length > MAX_DOCUMENT_CHARACTERS) {
+                                        onDocumentLimitReached()
+                                    } else {
+                                        if (assisted.text != previousValue.text) {
+                                            lineIndex.update(
+                                                assisted.text,
+                                                previousValue.selection.start,
+                                                previousValue.selection.end,
+                                                assisted.selection.start
+                                            )
+                                        }
+                                        fieldValue = assisted
+                                        if (assisted.text != previousValue.text) onTextChange(assisted.text)
+                                    }
+                                }
                             },
                             modifier = Modifier
                                 .weight(1f)
@@ -629,7 +771,7 @@ private fun NativeEditorScreen(
                             decorationBox = { inner ->
                                 if (fieldValue.text.isEmpty()) {
                                     Text(
-                                        "کد خود را اینجا بنویسید…",
+                                        stringResource(R.string.editor_placeholder),
                                         color = palette.placeholder,
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 13.sp
@@ -672,7 +814,7 @@ private fun NativeEditorScreen(
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    if (dirty) "ذخیره‌نشده" else message,
+                    if (dirty) stringResource(R.string.unsaved_badge) else message,
                     color = if (dirty) palette.unsaved else palette.mutedText,
                     fontSize = 10.sp,
                     maxLines = 1,
@@ -684,20 +826,20 @@ private fun NativeEditorScreen(
         if (showUnsavedDialog) {
             AlertDialog(
                 onDismissRequest = onCancelPending,
-                title = { Text("تغییرات ذخیره نشده‌اند") },
-                text = { Text("پیش از ادامه، تغییرات فعلی را ذخیره می‌کنید؟") },
+                title = { Text(stringResource(R.string.unsaved_dialog_title)) },
+                text = { Text(stringResource(R.string.unsaved_dialog_message)) },
                 confirmButton = {
                     TextButton(onClick = onSaveAndContinue) {
-                        Text("ذخیره و ادامه")
+                        Text(stringResource(R.string.save_and_continue))
                     }
                 },
                 dismissButton = {
                     Row {
                         TextButton(onClick = onDiscardAndContinue) {
-                            Text("ادامه بدون ذخیره")
+                            Text(stringResource(R.string.continue_without_saving))
                         }
                         TextButton(onClick = onCancelPending) {
-                            Text("انصراف")
+                            Text(stringResource(R.string.cancel))
                         }
                     }
                 }
