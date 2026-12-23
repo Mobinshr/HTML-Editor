@@ -194,6 +194,7 @@ jobs:
           ## تغییرات
           - بازیابی خودکار پیش‌نویس‌های ذخیره‌نشده پس از بسته‌شدن ناگهانی برنامه.
           - بهبود عملکرد ویرایش و محاسبه موقعیت مکان‌نما در فایل‌های طولانی.
+          - محدود کردن بررسی پیشوند تکمیل کد به متن نزدیک مکان‌نما، حتی در فایل‌های تک‌خطی بسیار بزرگ.
           - اصلاح بازگشت از پیش‌نمایش، ذخیره فایل و مجوزهای دسترسی.
           - تکمیل رابط کاربری انگلیسی و فارسی و یادداشت انتشار متناسب با زبان گوشی.
           - نگهداری دو انتشار پایدار آخر؛ هر انتشار فقط یک APK دارد.
@@ -201,6 +202,7 @@ jobs:
           ## Changes
           - Recover unsaved drafts after an unexpected app or process exit.
           - Improve editor input handling and cursor metrics for long documents.
+          - Bound autocomplete prefix scans to the text near the caret, including very large single-line files.
           - Fix Back navigation from preview and strengthen document URI permissions.
           - Complete English and Persian UI strings and localize release notes.
           - Retain the latest two published releases with one APK asset per release.
