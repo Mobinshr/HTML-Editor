@@ -287,11 +287,13 @@ class NativeMainActivity : ComponentActivity() {
         val nameSnapshot = fileName
         val generation = ++draftGeneration
         draftSaveJob?.cancel()
-        lifecycleScope.launch(Dispatchers.IO) {
-            synchronized(draftOperationLock) {
-                if (generation == draftGeneration) {
-                    runCatching { draftStore.save(EditorDraft(nameSnapshot, contentSnapshot)) }
-                }
+        // The text buffer is capped at 512,000 characters, so a single
+        // synchronous checkpoint on pause is bounded and survives Activity
+        // destruction during configuration changes.
+        synchronized(draftOperationLock) {
+            if (generation == draftGeneration) {
+                runCatching { draftStore.save(EditorDraft(nameSnapshot, contentSnapshot)) }
+                    .onFailure { message = getString(R.string.draft_save_failed) }
             }
         }
     }
