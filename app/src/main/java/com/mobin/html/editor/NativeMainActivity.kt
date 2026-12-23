@@ -145,6 +145,7 @@ class NativeMainActivity : ComponentActivity() {
     private val draftStore by lazy { EditorDraftStore(filesDir) }
     private var draftSaveJob: Job? = null
     @Volatile private var draftGeneration: Long = 0L
+    private val draftOperationLock = Any()
     private var showUnsavedDialog by mutableStateOf(false)
     private var saveInProgress by mutableStateOf(false)
     private var editRevision = 0L
@@ -266,8 +267,10 @@ class NativeMainActivity : ComponentActivity() {
             delay(700L)
             try {
                 withContext(Dispatchers.IO) {
-                    if (generation == draftGeneration) {
-                        draftStore.save(EditorDraft(nameSnapshot, contentSnapshot))
+                    synchronized(draftOperationLock) {
+                        if (generation == draftGeneration) {
+                            draftStore.save(EditorDraft(nameSnapshot, contentSnapshot))
+                        }
                     }
                 }
             } catch (_: Exception) {
@@ -285,8 +288,10 @@ class NativeMainActivity : ComponentActivity() {
         val generation = ++draftGeneration
         draftSaveJob?.cancel()
         lifecycleScope.launch(Dispatchers.IO) {
-            if (generation == draftGeneration) {
-                runCatching { draftStore.save(EditorDraft(nameSnapshot, contentSnapshot)) }
+            synchronized(draftOperationLock) {
+                if (generation == draftGeneration) {
+                    runCatching { draftStore.save(EditorDraft(nameSnapshot, contentSnapshot)) }
+                }
             }
         }
     }
@@ -296,7 +301,9 @@ class NativeMainActivity : ComponentActivity() {
         draftSaveJob?.cancel()
         // EditorDraftStore synchronizes reads/writes; this waits for any active
         // atomic save before deleting the draft, preventing a stale rewrite.
-        runCatching { draftStore.clear() }
+        synchronized(draftOperationLock) {
+            runCatching { draftStore.clear() }
+        }
     }
 
     private fun persistUriPermissions(uri: Uri) {
