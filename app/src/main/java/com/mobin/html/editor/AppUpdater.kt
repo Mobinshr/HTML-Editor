@@ -127,7 +127,7 @@ internal object AppUpdateClient {
             if (!isNewer) return@withContext null
 
             val language = context.resources.configuration.locales[0]?.language.orEmpty()
-            val preferPersian = language in setOf("fa", "ar", "ku", "ckb")
+            val preferPersian = language == "fa"
             val notes = extractReleaseNotes(
                 body,
                 preferPersian = preferPersian,
