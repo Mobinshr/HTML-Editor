@@ -22,8 +22,11 @@ These checks cannot be fully simulated by GitHub-hosted CI:
 
 - بازکردن/ذخیره از طریق Android Storage Access Framework
 - صفحه‌کلید، تکمیل کد، پیمایش متن طولانی و پیش‌نمایش WebView
+- بازیابی پیش‌نویس پس از بستن اجباری یا بازسازی Activity
+- باز و ذخیره کردن فایل با مجوزهای فقط‌خواندنی و خواندن/نوشتن در Storage Access Framework
+- آزمون رابط فارسی و انگلیسی، چرخش صفحه و فایل‌های بزرگ
 - بررسی فایل‌های حجیم، چرخش صفحه و زبان‌های فارسی/انگلیسی
 
 ## Release rule
 
-A release must not be published when the metadata check, unit tests, compilation, APK packaging, or release-signature verification fails. Passing CI does not replace testing on physical Android devices.
+A release must not be published when the metadata check, unit tests, compilation, APK packaging, or release-signature verification fails. Keep only the latest two published releases, each with a single `app-release.apk` asset. Passing CI does not replace testing on physical Android devices.
