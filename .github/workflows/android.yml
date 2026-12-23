@@ -33,7 +33,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Verify release version and README metadata
+      - name: Verify release version metadata
         run: python3 .github/scripts/check_release_metadata.py --gradle-file app/build.gradle.kts --apk-prefix html-editor
 
       - name: Set up JDK 17
