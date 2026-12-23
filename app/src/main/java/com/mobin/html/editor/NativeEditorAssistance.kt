@@ -109,7 +109,8 @@ internal fun editorCompletionSuggestions(
     val cursor = value.selection.start.coerceIn(0, value.text.length)
     // Only scan a bounded suffix; a single-line/minified file must not cause
     // a full-document walk every time the caret moves.
-    val prefix = value.text.substring(0, cursor).takeLast(64)
+    val prefixStart = (cursor - 64).coerceAtLeast(0)
+    val prefix = value.text.substring(prefixStart, cursor)
         .takeLastWhile { it.isLetterOrDigit() || it == '_' || it == '-' }
     if (prefix.length < 2) return emptyList()
 
@@ -148,7 +149,8 @@ internal fun editorCompletionSuggestions(
 internal fun applyEditorCompletion(value: TextFieldValue, suggestion: String): TextFieldValue {
     if (!value.selection.collapsed || suggestion.isBlank()) return value
     val cursor = value.selection.start.coerceIn(0, value.text.length)
-    val prefix = value.text.substring(0, cursor).takeLast(64)
+    val prefixStart = (cursor - 64).coerceAtLeast(0)
+    val prefix = value.text.substring(prefixStart, cursor)
         .takeLastWhile { it.isLetterOrDigit() || it == '_' || it == '-' }
     if (prefix.isEmpty()) return value
     val start = cursor - prefix.length
