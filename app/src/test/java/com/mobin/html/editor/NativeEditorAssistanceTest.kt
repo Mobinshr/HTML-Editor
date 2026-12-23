@@ -134,7 +134,8 @@ class NativeEditorAssistanceTest {
     @Test
     fun multiCharacterPasteIsNotAlteredByTypingAssistance() {
         val previous = TextFieldValue("const value = ")
-        val pasted = TextFieldValue("const value = <div>\\n</div>", selection = TextRange(27))
+        val pastedText = "const value = <div>" + '\n' + "</div>"
+        val pasted = TextFieldValue(pastedText, selection = TextRange(pastedText.length))
 
         val result = assistEditorInput(previous, pasted, "index.html")
 
